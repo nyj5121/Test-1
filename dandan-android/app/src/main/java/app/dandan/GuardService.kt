@@ -438,6 +438,10 @@ class GuardService : AccessibilityService() {
     private val igBtns = HashMap<String, Button>()
     private val igRects = HashMap<String, Rect>()
     private var lastIgScan = 0L
+    private var homeHot = false          // 인스타 홈 가림막이 켜져 있으면 더 자주 훑는다
+    private var trayRest = 0             // 스토리 줄이 맨 위에 있을 때의 아래쪽 좌표(최근 기록)
+    private var lastTraySeen = 0L
+    private var lastHomeJump = 0L
     private var lastDiagWrite = 0L
     private val igDumps = LinkedHashMap<String, String>()
 
@@ -470,7 +474,7 @@ class GuardService : AccessibilityService() {
      */
     private fun igScan() {
         val now = SystemClock.elapsedRealtime()
-        if (now - lastIgScan < 400) return
+        if (now - lastIgScan < (if (homeHot) 150 else 400)) return
         lastIgScan = now
         val root = rootInActiveWindow ?: return
         if (root.packageName?.toString() != IG) return
@@ -520,6 +524,12 @@ class GuardService : AccessibilityService() {
         }
 
         val tabBar = tabsFound >= 3
+        val topBar = statusBarH()
+        if (trayBottom > topBar + 20) {
+            if (now - lastTraySeen > 60_000) trayRest = 0
+            trayRest = maxOf(trayRest, trayBottom)
+            lastTraySeen = now
+        }
         if (diag) {
             val key = "tabs=$tabBar sel=${selectedTab ?: "?"} tray=${trayBottom > 0} dm=$hasDm story=$hasStory clips=$hasClipsViewer"
             igDumps[key] = "screen=${sw}x$sh tabsFound=$tabsFound trayBottom=$trayBottom\n$dump"
@@ -550,11 +560,23 @@ class GuardService : AccessibilityService() {
             if (k in blockedTabs) regions.add(Region("tab_$k", Rect(rc), "🔒", 0xE6, 0))
         }
         val sel = selectedTab
+        homeHot = false
         when {
             sel == null || sel in dmTabs -> { }   // 메시지 탭이거나 못 알아봄: 내용은 그대로 둔다
             sel in blockedTabs ->
                 regions.add(Region("content", Rect(0, top0, sw, bottom), "이 화면은 쓸 수 없어요.\n아래에서 홈(스토리)이나 메시지 탭을 누르세요.", 0xF5, 1))
             sel in homeTabs -> {
+                // 스토리 줄을 잡고 내리면 피드가 올라와서 가림막 위쪽 빈 곳에 보인다.
+                // 스토리 줄이 맨 위에서 벗어났으면 피드 전체를 덮고, 홈 탭을 눌러 맨 위로 되돌린다.
+                val recent = now - lastTraySeen < 60_000 && trayRest > 0
+                val scrolledAway = recent && (trayBottom <= topBar + 20 || trayBottom < trayRest - 40)
+                homeHot = true
+                if (scrolledAway) {
+                    regions.add(Region("content", Rect(0, top0, sw, bottom), "피드는 볼 수 없어요.\n맨 위로 되돌리는 중…", 0xFA, 0))
+                    if (now - lastHomeJump > 900) { lastHomeJump = now; igGoHome() }
+                    applyRegions(regions)
+                    return
+                }
                 val manual = if (Store.igTop > 0) sh * Store.igTop / 100 else 0
                 val top = when {
                     manual > 0 -> manual
