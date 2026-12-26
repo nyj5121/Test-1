@@ -334,7 +334,7 @@ fun FreeAskFlow(onDismiss: () -> Unit) {
     }
 }
 
-/** 자유 시간 요청·변경: 사유를 적어 링크를 만들고, 친구가 정한 정책 코드를 붙여넣는 창. */
+/** 자유 시간 요청·변경: 사유를 적어 링크를 만들면, 친구가 정한 정책이 자동으로 전달돼 적용되는 창. */
 @Composable
 fun DumbPolicyDialog(onDismiss: () -> Unit) {
     val ctx = LocalContext.current
@@ -342,10 +342,8 @@ fun DumbPolicyDialog(onDismiss: () -> Unit) {
     val open = remember { Store.str("policyTopic").isNotBlank() && Store.long("policyExp") > System.currentTimeMillis() / 1000 }
     var reason by remember { mutableStateOf(if (open) Store.str("policyReason") else "") }
     var made by remember { mutableStateOf(open) }
-    var code by remember { mutableStateOf("") }
     var err by remember { mutableStateOf("") }
     var sent by remember { mutableStateOf("") }
-    var manual by remember { mutableStateOf(false) }
     var topic by remember { mutableStateOf(if (open) Store.str("policyTopic") else "") }
 
     // 친구가 링크에서 정책을 승인하면 코드가 임시 주소로 오고, 여기서 받아 자동으로 적용한다
@@ -410,7 +408,7 @@ fun DumbPolicyDialog(onDismiss: () -> Unit) {
                         OutlinedButton(onClick = { shareText(ctx, msg) }) { Text("다른 앱으로") }
                     }
                     Row {
-                        TextButton(onClick = { made = false; code = ""; err = "" }) { Text("사유 고쳐서 다시 만들기") }
+                        TextButton(onClick = { made = false; err = "" }) { Text("사유 고쳐서 다시 만들기") }
                         TextButton(onClick = {
                             Relay.postAsync(Store.str("policyTopic"), "DONE")
                             Store.put("policyTopic", "")
@@ -419,29 +417,11 @@ fun DumbPolicyDialog(onDismiss: () -> Unit) {
                     }
                     Spacer(Modifier.height(6.dp))
                     Text("3. 친구가 링크에서 승인하면 자동으로 적용돼요. 이 창은 닫아도 돼요.", fontSize = 13.sp)
-                    TextButton(onClick = { manual = !manual }) { Text(if (manual) "코드 직접 입력 접기" else "자동으로 안 되면 코드 직접 입력") }
-                    if (manual) {
-                        OutlinedTextField(
-                            value = code, onValueChange = { code = it; err = "" },
-                            modifier = Modifier.fillMaxWidth(), maxLines = 5
-                        )
-                        TextButton(onClick = { code = readClipboard(ctx) }) { Text("붙여넣기") }
-                    }
                     if (err.isNotBlank()) Text(err, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
                 }
             }
         },
-        confirmButton = {
-            if (made && manual) {
-                Button(
-                    enabled = code.isNotBlank(),
-                    onClick = {
-                        val e = Friend.applyPolicy(code, topic)
-                        if (e == null) { toast(ctx, "자유 시간을 적용했어요"); onDismiss() } else err = e
-                    }
-                ) { Text("적용") }
-            }
-        },
+        confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text("닫기") } }
     )
 }

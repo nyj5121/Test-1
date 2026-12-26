@@ -102,8 +102,8 @@ fun SettingsTab(goPerm: () -> Unit) {
                 if (a.isEmpty()) "잠금 중에도 쓸 앱 (없음)" else a.joinToString(", ") { Apps.label(ctx, it) }
             },
             onClick = { listGate.run("허용 앱 목록 바꾸기") { allowedPicker = true } }
-        ) { Text("›", fontSize = 20.sp) }
-        Row2("잠금 화면 꾸미기", "배경 사진과 시계 링 색을 바꿔요", onClick = { deco = true }) { Text("›", fontSize = 20.sp) }
+        ) { Chevron() }
+        Row2("잠금 화면 꾸미기", "배경 사진과 시계 링 색을 바꿔요", onClick = { deco = true }) { Chevron() }
         Row2("긴급 잠금 해제", "켜면 잠금 중 대가를 치르고 풀 수 있어요 (기본 꺼짐)") {
             Switch(
                 checked = Store.emergencyEnabled,
@@ -172,14 +172,14 @@ fun SettingsTab(goPerm: () -> Unit) {
             "친구",
             if (Friend.registered()) "${Friend.name()} 등록됨 (${Friend.count()}/${Friend.MAX_FRIENDS}) — 누구든 승인할 수 있어요" else "친구를 정하면 해제를 친구가 결정해요. 여러 명도 돼요",
             onClick = { friendSetup = true }
-        ) { Text("›", fontSize = 20.sp) }
+        ) { Chevron() }
         if (Friend.registered()) {
             Row2(
                 "알림 방법",
                 if (Notify.any()) listOfNotNull(if (Notify.smsOn()) "문자" else null, if (Notify.pushOn()) "푸시" else null).joinToString(" · ") + " 켜짐 — 요청하면 친구에게 자동으로 가요"
                 else "꺼짐 — 요청을 친구에게 직접 보내야 해요",
                 onClick = { notifyDlg = true }
-            ) { Text("›", fontSize = 20.sp) }
+            ) { Chevron() }
             if (Friend.count() >= 2) {
                 Row2(
                     "필요한 동의 수",
@@ -226,9 +226,9 @@ fun SettingsTab(goPerm: () -> Unit) {
         HorizontalDivider(Modifier.padding(top = 8.dp))
 
         Section("기타")
-        Row2("권한 설정", "접근성, 다른 앱 위에 표시, 기기 관리자 등", onClick = goPerm) { Text("›", fontSize = 20.sp) }
-        Row2("잠금 차단 기록", "허용 앱이 막힐 때 원인을 찾는 데 써요", onClick = { logDlg = true }) { Text("›", fontSize = 20.sp) }
-        Row2("자주 묻는 질문", "잠금이 안 풀릴 때, 권한이 막힐 때", onClick = { faq = true }) { Text("›", fontSize = 20.sp) }
+        Row2("권한 설정", "접근성, 다른 앱 위에 표시, 기기 관리자 등", onClick = goPerm) { Chevron() }
+        Row2("잠금 차단 기록", "허용 앱이 막힐 때 원인을 찾는 데 써요", onClick = { logDlg = true }) { Chevron() }
+        Row2("자주 묻는 질문", "잠금이 안 풀릴 때, 권한이 막힐 때", onClick = { faq = true }) { Chevron() }
         Spacer(Modifier.height(40.dp))
     }
 

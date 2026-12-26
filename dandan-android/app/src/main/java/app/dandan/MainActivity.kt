@@ -213,23 +213,15 @@ private fun Header() {
             delay(15_000)
         }
     }
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column {
-            Text(SimpleDateFormat("E d", Locale.KOREA).format(Date()), fontWeight = FontWeight.Bold, fontSize = 20.sp)
-            Text(
-                "사용시간 " + (usage?.let { Fmt.dur(it) } ?: "—"),
-                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp
-            )
-        }
-        Column(horizontalAlignment = Alignment.End) {
-            Text("🔥 ${Store.streak()}", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Text(
-                "잠금시간 " + Fmt.dur(Engine.lockedTodayMs(ctx)),
-                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp
-            )
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text(
+            SimpleDateFormat("M월 d일 EEEE", Locale.KOREA).format(Date()),
+            fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatCard("사용시간", usage?.let { Fmt.dur(it) } ?: "—", Modifier.weight(1f))
+            StatCard("잠금시간", Fmt.dur(Engine.lockedTodayMs(ctx)), Modifier.weight(1f))
+            StatCard("연속", "🔥 ${Store.streak()}일", Modifier.weight(1f))
         }
     }
 }

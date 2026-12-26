@@ -29,6 +29,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,12 +67,23 @@ private val DarkScheme = darkColorScheme(
     onSurface = Color(0xFFECEEF3),
     surfaceVariant = Color(0xFF232733),
     onSurfaceVariant = Color(0xFFA9AFC0),
-    outline = Color(0xFF3A4054)
+    outline = Color(0xFF3A4054),
+    primaryContainer = Color(0xFF2A3068),
+    onPrimaryContainer = Color(0xFFDDE1FF),
+    secondaryContainer = Color(0xFF2B3160),
+    onSecondaryContainer = Color(0xFFECEEF3),
+    error = Color(0xFFFF8A80)
+)
+
+private val DandanShapes = Shapes(
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(20.dp)
 )
 
 @Composable
 fun DandanTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = DarkScheme, content = content)
+    MaterialTheme(colorScheme = DarkScheme, shapes = DandanShapes, content = content)
 }
 
 fun toast(ctx: Context, msg: String) {
@@ -100,10 +112,15 @@ fun Wheel(count: Int, value: Int, onChange: (Int) -> Unit, width: Dp = 84.dp) {
         }
     }
     val mid by remember { derivedStateOf { state.firstVisibleItemIndex + 1 } }
+    Box(Modifier.height(itemH * 3).width(width), contentAlignment = Alignment.Center) {
+    Box(
+        Modifier.fillMaxWidth().height(itemH).clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+    )
     LazyColumn(
         state = state,
         flingBehavior = fling,
-        modifier = Modifier.height(itemH * 3).width(width),
+        modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         items(count + 2) { i ->
@@ -120,6 +137,7 @@ fun Wheel(count: Int, value: Int, onChange: (Int) -> Unit, width: Dp = 84.dp) {
                 }
             }
         }
+    }
     }
 }
 
@@ -242,4 +260,20 @@ fun AppPicker(
             }
         }
     }
+}
+
+/** 헤더·목록에서 쓰는 작은 숫자 카드. */
+@Composable
+fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    Column(modifier.clip(RoundedCornerShape(14.dp)).background(cs.surface).padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Text(label, fontSize = 12.sp, color = cs.onSurfaceVariant)
+        Text(value, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+/** 설정 목록 오른쪽 화살표. */
+@Composable
+fun Chevron() {
+    Text("›", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
