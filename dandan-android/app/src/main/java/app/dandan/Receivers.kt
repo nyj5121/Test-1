@@ -16,6 +16,7 @@ class AdminReceiver : DeviceAdminReceiver() {
         "앱 삭제 방지가 꺼져요. 정말 해제할까요?"
 }
 
+/** 부팅, 앱 업데이트(알람이 지워짐), 시계·시간대 변경 때 예약 알람을 다시 건다. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         Store.init(c)
