@@ -65,7 +65,7 @@ import kotlinx.coroutines.withContext
 /**
  * 친구 승인. 서버 없이 서명으로 동작한다.
  *  - 친구가 링크 페이지에서 열쇠 한 쌍을 만들고, 공개 열쇠(연결 코드)만 나에게 준다.
- *  - 나는 요청 링크를 친구에게 보내고, 친구가 승인하면 나오는 서명 코드를 받아 붙여넣는다.
+ *  - 나는 요청 링크를 친구에게 보내고, 친구가 승인하면 서명이 임시 주소로 자동 전달된다. 코드는 화면에 나오지 않고 붙여넣는 길도 없다.
  *  - 앱은 공개 열쇠로 서명을 검증한다. 친구의 개인 열쇠 없이는 승인 코드를 만들 수 없다.
  */
 object Friend {
@@ -292,7 +292,7 @@ object Friend {
 
     fun requestMessage(req: String): String =
         "[단단] ${myName()}의 요청\n${summary(req)}\n사유: ${reasonOf(req).ifBlank { "(없음)" }}\n\n" +
-            "승인하려면 링크를 열어 주세요 ↓\n${link(req)}\n\n(승인하면 나오는 코드를 나한테 보내 줘)"
+            "승인하려면 링크를 열어 주세요 ↓\n${link(req)}"
 
     /** 친구를 추가한다. 같은 열쇠가 이미 있으면 이름만 바꾸고, 다섯 명이 넘으면 거절한다. */
     fun register(name: String, pkCode: String): Boolean = try {
@@ -510,7 +510,6 @@ fun MinutesDialog(
  * 친구에게 요청을 보내고, 친구의 승인을 기다리는 창.
  * 먼저 사유를 적어야 요청이 만들어진다. 사유는 서명 대상에 들어가서 친구에게 그대로 보인다.
  * 친구가 링크에서 '승인'을 누르면 승인 코드가 임시 주소(ntfy)로 오고, 이 창이 자동으로 받아 적용한다.
- * 자동 전달이 안 될 때를 위해 코드 직접 입력도 접어서 남겨 둔다.
  * allowShare=false면 공유 버튼을 숨긴다(폰 잠금 중).
  */
 @Composable
@@ -527,10 +526,8 @@ fun FriendRequestDialog(
     val existing = remember { Friend.existing(kind, label, param) }
     var req by remember { mutableStateOf(existing) }
     var reason by remember { mutableStateOf(existing?.let { Friend.reasonOf(it) } ?: "") }
-    var code by remember { mutableStateOf("") }
     var err by remember { mutableStateOf("") }
     var sent by remember { mutableStateOf("") }
-    var manual by remember { mutableStateOf(false) }
     var waitNote by remember { mutableStateOf("친구의 승인을 기다리는 중…") }
     var tickProgress by remember { mutableIntStateOf(0) }
     val r = req
@@ -624,7 +621,7 @@ fun FriendRequestDialog(
                         )
                     }
                     Row {
-                        TextButton(onClick = { req = null; code = ""; err = ""; sent = ""; manual = false }) { Text("사유 고쳐서 다시 만들기") }
+                        TextButton(onClick = { req = null; err = ""; sent = "" }) { Text("사유 고쳐서 다시 만들기") }
                         TextButton(onClick = { Friend.cancel(); onDismiss() }) { Text("요청 취소") }
                     }
                     Spacer(Modifier.height(6.dp))
@@ -641,16 +638,6 @@ fun FriendRequestDialog(
                             fontSize = 13.sp, fontWeight = FontWeight.Bold
                         )
                     }
-                    TextButton(onClick = { manual = !manual }) {
-                        Text(if (manual) "코드 직접 입력 접기" else "자동으로 안 되면 코드 직접 입력")
-                    }
-                    if (manual) {
-                        OutlinedTextField(
-                            value = code, onValueChange = { code = it; err = "" },
-                            modifier = Modifier.fillMaxWidth(), maxLines = 4
-                        )
-                        TextButton(onClick = { code = readClipboard(ctx) }) { Text("붙여넣기") }
-                    }
                     if (err.isNotBlank()) Text(err, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
                     Text(
                         "요청은 24시간 동안 유효해요. 이 창을 닫아도 승인되면 단단이 알아서 적용해요.",
@@ -659,20 +646,7 @@ fun FriendRequestDialog(
                 }
             }
         },
-        confirmButton = {
-            if (r != null && manual) {
-                Button(
-                    enabled = code.isNotBlank(),
-                    onClick = {
-                        if (Friend.verify(code)) {
-                            if (effect.isNotBlank()) Friend.applyEffect(ctx, effect)
-                            onApproved(); onDismiss()
-                        }
-                        else err = if (Friend.have() > 0) "동의 ${Friend.have()}/${Friend.need(r)}명 — 다른 친구의 코드도 필요해요." else "코드가 맞지 않거나 만료됐어요."
-                    }
-                ) { Text("확인") }
-            }
-        },
+        confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text("닫기") } }
     )
 }
