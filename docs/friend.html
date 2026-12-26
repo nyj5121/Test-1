@@ -161,10 +161,17 @@
       h('p', 'dim', '친구 목록에서 빠졌거나, ' + who + '님이 "앱 연결 친구만 승인"으로 설정했을 수 있어요.'));
   }
 
-  function deliveredCard(title, text, code) {
+  /* 승인 코드는 화면에 내보내지 않는다. (연결 코드는 공개 열쇠라 공개해도 안전해서 아래 sendCard로 보여 준다) */
+  function deliveredCard(title, text, pubCode) {
     var card = h('div', 'card ok', h('h2', null, title), h('p', null, text));
-    card.append(h('details', null, h('summary', null, '전달이 안 됐다면 코드를 직접 보내기'), h('textarea', null, code)));
+    if (pubCode) card.append(h('details', null, h('summary', null, '전달이 안 됐다면 연결 코드를 직접 보내기'), h('textarea', null, pubCode)));
     return card;
+  }
+
+  /* 승인 코드 전달이 안 됐을 때: 코드는 보여 주지 않고, 같은 승인을 다시 전달해 보는 버튼만 준다. */
+  function failCard(hint, retry) {
+    var b = btn('다시 전달하기', '', function () { b.disabled = true; retry().then(function () { b.disabled = false; }); });
+    return h('div', 'card bad', h('h2', null, '전달이 안 됐어요'), h('p', null, hint), b);
   }
 
   function inApp() { return /KAKAOTALK|FBAN|FBAV|Instagram|NAVER\(inapp|Line\//i.test(navigator.userAgent); }
@@ -219,7 +226,7 @@
       h('ul', null,
         h('li', null, who + '님이 잠금을 풀고 싶을 때 보내는 부탁을 받아요.'),
         h('li', null, '사유를 읽고, 풀어 줄지 말지 직접 정해요.'),
-        h('li', null, '풀어 주면 "승인 코드"가 만들어지고, 그걸 ' + who + '님에게 보내 줘요.')),
+        h('li', null, '승인하면 ' + who + '님 폰에 자동으로 전달돼요.')),
       h('p', 'dim', '앱 설치도, 로그인도 필요 없어요. 이 브라우저에서만 해요.')));
 
     var holder = h('div');
@@ -292,13 +299,16 @@
         var k = loadKey();
         var code = await C.sign(k.priv, text);
         stepBox.replaceChildren(steps(3, labels));
-        if (await deliver(t, code)) {
-          try { if (validT(t)) localStorage.setItem('dd_ap_' + t, '1'); } catch (e) { }
-          area.replaceChildren(deliveredCard('승인했어요 ✓', who + '님 폰에 자동으로 전달됐어요.' + (q.need > 1 ? ' 친구 ' + q.need + '명이 모두 승인해야 풀려요.' : ' 더 할 일은 없어요.'), code));
-        } else {
-          area.replaceChildren(sendCard('승인 코드가 만들어졌어요', code,
-            '자동 전달이 안 됐어요. ' + who + '님에게 이 코드를 직접 보내 주세요. 이 요청에만 쓸 수 있고, 유효시간 안에 써야 해요.'));
+        async function send() {
+          if (await isHandled(t)) { handledView(who); return; }
+          if (await deliver(t, code)) {
+            try { if (validT(t)) localStorage.setItem('dd_ap_' + t, '1'); } catch (e) { }
+            area.replaceChildren(deliveredCard('승인했어요 ✓', who + '님 폰에 자동으로 전달됐어요.' + (q.need > 1 ? ' 친구 ' + q.need + '명이 모두 승인해야 풀려요.' : ' 더 할 일은 없어요.')));
+          } else {
+            area.replaceChildren(failCard('자동 전달이 안 됐어요. 인터넷을 확인하고 다시 전달해 주세요. 승인 코드는 보안을 위해 화면에 보여 주지 않아요.', send));
+          }
         }
+        await send();
       } catch (e) { area.replaceChildren(h('div', 'card bad', '코드를 만들 수 없어요. 일반 브라우저에서 다시 열어 주세요.')); }
     }
     if (q.fps && q.fps.length) {
@@ -380,12 +390,14 @@
         var ver = now(), exp = ver + days * 86400;
         var policy = ['p1', q.dev, ver, exp, C.encodeWins(good), q.from].join('|');
         var code = await C.signPolicy(loadKey().priv, policy);
-        if (await deliver(t, code)) {
-          out.replaceChildren(deliveredCard('정했어요 ✓', who + '님 폰에 자동으로 전달돼서 바로 적용돼요. 더 할 일은 없어요.', code));
-        } else {
-          out.replaceChildren(sendCard('코드가 만들어졌어요', code,
-            '자동 전달이 안 됐어요. ' + who + '님에게 이 코드를 직접 보내 주세요. 시간대와 유효기간이 들어 있어요. 이 폰에서만 쓸 수 있어요.'));
+        async function send() {
+          if (await deliver(t, code)) {
+            out.replaceChildren(deliveredCard('정했어요 ✓', who + '님 폰에 자동으로 전달돼서 바로 적용돼요. 더 할 일은 없어요.'));
+          } else {
+            out.replaceChildren(failCard('자동 전달이 안 됐어요. 인터넷을 확인하고 다시 전달해 주세요. 승인 코드는 보안을 위해 화면에 보여 주지 않아요.', send));
+          }
         }
+        await send();
         go.disabled = true;
       } catch (e) { out.replaceChildren(h('div', 'card bad', '코드를 만들 수 없어요. 일반 브라우저에서 다시 열어 주세요.')); }
     });
