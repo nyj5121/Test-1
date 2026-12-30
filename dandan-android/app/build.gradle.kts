@@ -9,7 +9,8 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "app.dandan.lock"
+        // 예전 설치본과 부딪힐 때를 위해 -PappId=... 로 패키지 이름만 바꿔 빌드할 수 있다
+        applicationId = (findProperty("appId") as String?) ?: "app.dandan.lock"
         minSdk = 26
         targetSdk = 34
         versionCode = 1

@@ -27,6 +27,12 @@ jobs:
           gradle-version: wrapper
       - name: Build debug APK
         run: ./gradlew --no-daemon assembleDebug
+      - name: Build alternate APK (different package name, same app)
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk app-debug-main.apk
+          ./gradlew --no-daemon assembleDebug -PappId=app.dandan.lock2
+          cp app/build/outputs/apk/debug/app-debug.apk app-debug-alt.apk
+          cp app-debug-main.apk app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with:
           name: dandan-debug-apk
@@ -39,4 +45,5 @@ jobs:
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk dandan.apk
           gh release view latest-apk >/dev/null 2>&1 || gh release create latest-apk --prerelease --title "단단 최신 APK" --notes "자동 빌드한 최신 디버그 APK" --target "$GITHUB_SHA"
-          gh release upload latest-apk dandan.apk --clobber
+          cp app-debug-alt.apk dandan-alt.apk
+          gh release upload latest-apk dandan.apk dandan-alt.apk --clobber
