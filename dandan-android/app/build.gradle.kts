@@ -15,6 +15,10 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "0.1"
+        // -PappAlt=1 이면 이름과 아이콘만 다른 대체판(기능은 같다)
+        val alt = findProperty("appAlt") != null
+        manifestPlaceholders["appLabel"] = if (alt) "다짐" else "@string/app_name"
+        manifestPlaceholders["appIcon"] = if (alt) "@mipmap/ic_launcher_alt" else "@mipmap/ic_launcher"
     }
 
     // 빌드 서버가 바뀌어도 서명이 같아야 업데이트가 덮어 설치된다 (개인용 디버그 빌드 전용 열쇠)
