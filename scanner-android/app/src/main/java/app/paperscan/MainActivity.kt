@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
                 if (res != null) importResult(res)
             }
         }
+        recoverUnfinished()
         camPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
             if (ok) startAuto() else toast("카메라 권한이 필요해요")
         }
@@ -122,6 +123,20 @@ class MainActivity : ComponentActivity() {
         GmsDocumentScanning.getClient(opts).getStartScanIntent(this)
             .addOnSuccessListener { launcher.launch(IntentSenderRequest.Builder(it).build()) }
             .addOnFailureListener { toast("스캐너를 열 수 없어요: ${it.message}") }
+    }
+
+    /** 앱이 중간에 꺼져서 PDF나 텍스트가 안 만들어진 스캔을 찾아 마저 만든다 */
+    private fun recoverUnfinished() {
+        Thread {
+            listScans(this).forEach { s ->
+                File(s.dir, "tmp.jpg").delete()
+                if (s.pages.isEmpty()) { s.dir.deleteRecursively(); return@forEach }
+                if (!s.pdf.exists() || !s.textFile.exists()) {
+                    runCatching { finalizeScan(s.dir, !s.pdf.exists()) }
+                }
+            }
+            runOnUiThread { refresh++ }
+        }.start()
     }
 
     private fun startAuto() {

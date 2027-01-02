@@ -73,6 +73,8 @@ fun AutoScanScreen(ctx: Context, dir: File, onDone: (Int) -> Unit) {
     val exec = remember { Executors.newSingleThreadExecutor() }
     val capture = remember { ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).build() }
     val busy = remember { AtomicBoolean(false) }
+    val dropSig = remember { AtomicBoolean(false) }   // 취소했으니 직전 장 기억을 지운다
+    val adoptSig = remember { AtomicBoolean(false) }  // 수동 촬영한 장을 "이미 찍은 장"으로 기억한다
     val tone = remember { ToneGenerator(AudioManager.STREAM_MUSIC, 80) }
     val view = remember { PreviewView(ctx).apply { keepScreenOn = true } }
 
@@ -109,38 +111,54 @@ fun AutoScanScreen(ctx: Context, dir: File, onDone: (Int) -> Unit) {
     DisposableEffect(Unit) {
         DocDetect.init()
         val provider = ProcessCameraProvider.getInstance(ctx)
-        var prev: Mat? = null
+        var prevThumb: Mat? = null
+        var prevQuad: Array<org.opencv.core.Point>? = null
         var lastSig: Mat? = null
         var stable = 0
+        var lastAt = 0L
         val analysis = ImageAnalysis.Builder()
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
         analysis.setAnalyzer(exec) { img ->
+            val mats = ArrayList<Mat>()
             try {
-                if (busy.get()) return@setAnalyzer
+                val now = System.currentTimeMillis()
+                if (busy.get() || now - lastAt < 100) return@setAnalyzer   // 초당 10번 정도만 본다
+                lastAt = now
                 val pl = img.planes[0]
                 val buf = pl.buffer
                 val bytes = ByteArray(buf.remaining()); buf.get(bytes)
-                val full = Mat(img.height, pl.rowStride, org.opencv.core.CvType.CV_8UC1)
+                val full = Mat(img.height, pl.rowStride, org.opencv.core.CvType.CV_8UC1).also { mats.add(it) }
                 full.put(0, 0, bytes)
-                val gray = full.submat(0, img.height, 0, img.width)
-                val small = Mat()
+                val gray = full.submat(0, img.height, 0, img.width).also { mats.add(it) }
+                val small = Mat().also { mats.add(it) }
                 val sc = 320.0 / img.width
                 Imgproc.resize(gray, small, Size(), sc, sc, Imgproc.INTER_AREA)
-                val p = prev
-                val motion = if (p != null && p.size() == small.size()) DocDetect.diff(p, small) else 99.0
-                prev?.release(); prev = small
-                stable = if (motion < 2.5) stable + 1 else 0
+
                 val q = DocDetect.findQuad(small)
+                val thumb = DocDetect.motionThumb(small)
+                // 멈췄는지: 종이가 보이면 모서리가 거의 안 움직였는지, 안 보이면 화면이 거의 안 변했는지
+                val pq = prevQuad; val pt = prevThumb
+                val still = if (q != null && pq != null) DocDetect.quadShift(q, pq) < 4.0
+                            else if (q == null && pq == null && pt != null && pt.size() == thumb.size()) DocDetect.diff(pt, thumb) < 2.5
+                            else false
+                pt?.release(); prevThumb = thumb; prevQuad = q
+                stable = if (still) stable + 1 else 0
                 if (stable < 5) {
                     status = if (q == null) "종이를 카메라에 보여 주세요" else "종이 인식됨 - 잠깐 가만히..."
                     return@setAnalyzer
                 }
                 // 종이가 안 잡혀도 화면에 내용이 있으면(표면이 균일하지 않으면) 전체 화면을 한 장으로 본다
-                val sd = MatOfDouble(); Core.meanStdDev(small, MatOfDouble(), sd)
-                if (q == null && sd.toArray()[0] < 25.0) { status = "종이를 카메라에 보여 주세요"; return@setAnalyzer }
+                if (q == null) {
+                    val mean = MatOfDouble().also { mats.add(it) }; val sd = MatOfDouble().also { mats.add(it) }
+                    Core.meanStdDev(small, mean, sd)
+                    if (sd.toArray()[0] < 25.0) { status = "종이를 카메라에 보여 주세요"; return@setAnalyzer }
+                }
                 val sig = DocDetect.signature(small, q)
+                if (dropSig.getAndSet(false)) { lastSig?.release(); lastSig = null }
+                if (adoptSig.getAndSet(false)) { lastSig?.release(); lastSig = sig; return@setAnalyzer }
                 val ls = lastSig
-                if (ls == null || DocDetect.diff(ls, sig) > 14.0) {
+                if (ls == null || DocDetect.diff(ls, sig) > DocDetect.NEW_PAGE) {
+                    ls?.release()
                     lastSig = sig
                     shoot()
                 } else {
@@ -150,6 +168,7 @@ fun AutoScanScreen(ctx: Context, dir: File, onDone: (Int) -> Unit) {
             } catch (e: Exception) {
                 status = "오류: ${e.message}"
             } finally {
+                mats.forEach { it.release() }
                 img.close()
             }
         }
@@ -170,7 +189,11 @@ fun AutoScanScreen(ctx: Context, dir: File, onDone: (Int) -> Unit) {
         }
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0x99000000)).padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = { shoot() }, Modifier.weight(1f)) { Text("수동 촬영", color = Color.White) }
+            OutlinedButton(onClick = { adoptSig.set(true); shoot() }, Modifier.weight(1f)) { Text("수동 촬영", color = Color.White) }
+            OutlinedButton(onClick = {
+                val last = File(dir, "page_$count.jpg")
+                if (count > 0 && last.delete()) { count -= 1; dropSig.set(true); status = "마지막 장을 취소했어요" }
+            }, Modifier.weight(1f)) { Text("↩ 취소", color = Color.White) }
             Button(onClick = { onDone(count) }, Modifier.weight(1f)) { Text("완료") }
         }
     }

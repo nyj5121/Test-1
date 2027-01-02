@@ -32,10 +32,10 @@ jobs:
           name: paperscan-debug-apk
           path: scanner-android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-      - name: Publish APK to the scanner-apk release
+      - name: Publish APK to the scanner-apk-v2 release (사용자에게 준 링크 파일은 덮어쓰지 않는다)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk paperscan.apk
-          gh release view scanner-apk >/dev/null 2>&1 || gh release create scanner-apk --prerelease --title "종이스캔 최신 APK" --notes "자동 빌드한 최신 디버그 APK" --target "$GITHUB_SHA"
-          gh release upload scanner-apk paperscan.apk --clobber
+          cp app/build/outputs/apk/debug/app-debug.apk paperscan-v2.apk
+          gh release view scanner-apk-v2 >/dev/null 2>&1 || gh release create scanner-apk-v2 --prerelease --title "종이스캔 v2 APK" --notes "자동 빌드한 최신 디버그 APK" --target "$GITHUB_SHA"
+          gh release upload scanner-apk-v2 paperscan-v2.apk --clobber
