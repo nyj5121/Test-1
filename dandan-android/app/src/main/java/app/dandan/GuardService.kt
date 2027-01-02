@@ -137,7 +137,7 @@ class GuardService : AccessibilityService() {
         lastPhone = phone
 
         updateStrip(phone != null && Store.ironMode && Store.ironStatus)
-        if (fgPkg != IG || !Store.igMode) hideIg()
+        if (fgPkg != IG || !Store.igMode || Dumb.free(this)) hideIg()
 
         if (now - lastNotifyCheck > 30_000) {
             lastNotifyCheck = now
@@ -442,6 +442,7 @@ class GuardService : AccessibilityService() {
     private var trayRest = 0             // 스토리 줄이 맨 위에 있을 때의 아래쪽 좌표(최근 기록)
     private var lastTraySeen = 0L
     private var lastHomeJump = 0L
+    private val homeJumps = ArrayList<Long>()
     private var lastDiagWrite = 0L
     private val igDumps = LinkedHashMap<String, String>()
 
@@ -541,7 +542,8 @@ class GuardService : AccessibilityService() {
             }
         }
 
-        if (!Store.igMode) { hideIg(); return }
+        // 바보폰 자유 시간 동안은 피드·릴스 잠금을 풀고, 끝나면 다시 건다
+        if (!Store.igMode || Dumb.free(this)) { hideIg(); return }
 
         val top0 = statusBarH()
         val regions = ArrayList<Region>()
@@ -573,7 +575,9 @@ class GuardService : AccessibilityService() {
                 homeHot = true
                 if (scrolledAway) {
                     regions.add(Region("content", Rect(0, top0, sw, bottom), "피드는 볼 수 없어요.\n맨 위로 되돌리는 중…", 0xFA, 0))
-                    if (now - lastHomeJump > 900) { lastHomeJump = now; igGoHome() }
+                    // 홈 탭을 계속 눌러 대지 않게: 2.5초에 한 번, 10초에 세 번까지만
+                    homeJumps.removeAll { now - it > 10_000 }
+                    if (now - lastHomeJump > 2500 && homeJumps.size < 3) { lastHomeJump = now; homeJumps.add(now); igGoHome() }
                     applyRegions(regions)
                     return
                 }
