@@ -1,0 +1,41 @@
+name: scanner-apk
+
+on:
+  push:
+    paths:
+      - "scanner-android/**"
+      - ".github/workflows/scanner-apk.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: scanner-android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: wrapper
+      - name: Build debug APK
+        run: ./gradlew --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paperscan-debug-apk
+          path: scanner-android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Publish APK to the scanner-apk-v2 release (사용자에게 준 링크 파일은 덮어쓰지 않는다)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk paperscan-v2.apk
+          gh release view scanner-apk-v2 >/dev/null 2>&1 || gh release create scanner-apk-v2 --prerelease --title "종이스캔 v2 APK" --notes "자동 빌드한 최신 디버그 APK" --target "$GITHUB_SHA"
+          gh release upload scanner-apk-v2 paperscan-v2.apk --clobber
