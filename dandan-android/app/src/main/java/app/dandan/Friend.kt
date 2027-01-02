@@ -72,7 +72,6 @@ object Friend {
     const val BASE_DEFAULT = "https://nyj5121.github.io/Test-1/friend.html"
 
     val SCOPES = listOf(
-        Triple("promise_extra", "약속 앱 시간 추가", "약속한 앱을 더 쓰고 싶을 때, 내가 정하지 않고 친구가 정해요."),
         Triple("app_unlock", "앱 잠금 해제", "잠긴 앱을 잠깐 열고 싶을 때 친구에게 허락받아요."),
         Triple("phone_unlock", "폰 잠금 중간 해제", "폰 잠금을 끝나기 전에 풀려면 친구 승인이 필요해요. (패널티 없음)"),
         Triple("sched_edit", "예약 수정·삭제·끄기", "예약 잠금을 고치거나 지우거나 끄려면 언제든 친구 승인이 필요해요. (새로 추가·켜기는 그냥 돼요)"),
@@ -208,11 +207,12 @@ object Friend {
     /** 서명이 승인할 수 있는 친구 중 누구의 것인지 찾는다. 아무도 아니면 null. */
     fun signer(message: String, sigB64: String): Pal? = approvers().firstOrNull { verifyRaw(it.pk, message, sigB64) }
     fun myName(): String = Store.str("myName", "나")
-    fun scopeOn(s: String): Boolean = registered() && Store.bool("fs_$s")
+    // 약속 앱 시간 추가는 친구 승인 대상이 아니다(옵션 삭제). 예전에 켜 둔 값이 남아 있어도 무시한다.
+    fun scopeOn(s: String): Boolean = s != "promise_extra" && registered() && Store.bool("fs_$s")
 
     /** 이 옵션이 꺼져 있거나, 친구가 최근(10분 안에) 승인해 줬으면 true. 바꿔도 되는 상태다. */
     fun passed(scope: String): Boolean {
-        val pass = Store.long("scopePass_$scope") > System.currentTimeMillis()
+        val pass = Pass.active("scopePass_$scope")
         // 친구 추가·끊기는 옵션과 상관없이, 이미 친구가 있으면 항상 승인이 필요하다
         if (scope == "friend_add") return !registered() || pass
         return !scopeOn(scope) || pass
@@ -379,9 +379,9 @@ object Friend {
                 }
                 "unlock" -> Store.put("pass_${p[1]}", SystemClock.elapsedRealtime() + p[2].toInt() * 60_000L)
                 "phone" -> Engine.releaseByFriend(ctx)
-                "sched" -> Store.put("schedPass_${p[1]}", System.currentTimeMillis() + 10 * 60_000L)
-                "relax" -> Store.put("relaxPass", System.currentTimeMillis() + 10 * 60_000L)
-                "scope" -> Store.put("scopePass_${p[1]}", System.currentTimeMillis() + 10 * 60_000L)
+                "sched" -> Pass.grant("schedPass_${p[1]}")
+                "relax" -> Pass.grant("relaxPass")
+                "scope" -> Pass.grant("scopePass_${p[1]}")
                 "fsoff" -> Store.put("fs_${p[1]}", false)
                 "frm" -> remove(p[1])
                 "quorum" -> Store.put("quorum", p[1].toInt())
