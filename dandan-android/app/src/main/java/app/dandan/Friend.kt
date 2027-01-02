@@ -212,7 +212,7 @@ object Friend {
 
     /** 이 옵션이 꺼져 있거나, 친구가 최근(10분 안에) 승인해 줬으면 true. 바꿔도 되는 상태다. */
     fun passed(scope: String): Boolean {
-        val pass = Store.long("scopePass_$scope") > System.currentTimeMillis()
+        val pass = Pass.active("scopePass_$scope")
         // 친구 추가·끊기는 옵션과 상관없이, 이미 친구가 있으면 항상 승인이 필요하다
         if (scope == "friend_add") return !registered() || pass
         return !scopeOn(scope) || pass
@@ -379,9 +379,9 @@ object Friend {
                 }
                 "unlock" -> Store.put("pass_${p[1]}", SystemClock.elapsedRealtime() + p[2].toInt() * 60_000L)
                 "phone" -> Engine.releaseByFriend(ctx)
-                "sched" -> Store.put("schedPass_${p[1]}", System.currentTimeMillis() + 10 * 60_000L)
-                "relax" -> Store.put("relaxPass", System.currentTimeMillis() + 10 * 60_000L)
-                "scope" -> Store.put("scopePass_${p[1]}", System.currentTimeMillis() + 10 * 60_000L)
+                "sched" -> Pass.grant("schedPass_${p[1]}")
+                "relax" -> Pass.grant("relaxPass")
+                "scope" -> Pass.grant("scopePass_${p[1]}")
                 "fsoff" -> Store.put("fs_${p[1]}", false)
                 "frm" -> remove(p[1])
                 "quorum" -> Store.put("quorum", p[1].toInt())

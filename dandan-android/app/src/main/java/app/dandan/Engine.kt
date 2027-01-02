@@ -240,7 +240,7 @@ object Engine {
 
     // ---------- 수정 방지 ----------
     fun editLocked(s: Schedule): Boolean {
-        if (Store.long("schedPass_${s.id}") > System.currentTimeMillis()) return false   // 친구가 허락함
+        if (Pass.active("schedPass_${s.id}")) return false   // 친구가 허락함
         if (Friend.scopeOn("sched_edit")) return true   // 친구 승인 옵션이 켜져 있으면 언제든 승인이 필요하다
         if (s.locked) return true
         if (!Store.editProtect || !s.enabled) return false
@@ -252,7 +252,7 @@ object Engine {
 
     /** 지금 잠겨 있거나 곧(2시간 안) 잠금이 시작되는가. 강도 설정을 못 끄게 막는 데 쓴다. */
     fun nearLock(ctx: Context): Boolean {
-        if (Store.long("relaxPass") > System.currentTimeMillis()) return false   // 친구가 허락함
+        if (Pass.active("relaxPass")) return false   // 친구가 허락함
         if (Dumb.active(ctx)) return true
         if (phone(ctx) != null || manualRemain(ctx) > 0) return true
         val now = System.currentTimeMillis()
