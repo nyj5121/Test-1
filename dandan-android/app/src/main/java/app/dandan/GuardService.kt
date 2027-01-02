@@ -571,13 +571,12 @@ class GuardService : AccessibilityService() {
                 // 스토리 줄을 잡고 내리면 피드가 올라와서 가림막 위쪽 빈 곳에 보인다.
                 // 스토리 줄이 맨 위에서 벗어났으면 피드 전체를 덮고, 홈 탭을 눌러 맨 위로 되돌린다.
                 val recent = now - lastTraySeen < 60_000 && trayRest > 0
-                val scrolledAway = recent && (trayBottom <= topBar + 20 || trayBottom < trayRest - 40)
+                val scrolledAway = IgRules.scrolledAway(recent, trayBottom, trayRest, topBar)
                 homeHot = true
                 if (scrolledAway) {
                     regions.add(Region("content", Rect(0, top0, sw, bottom), "피드는 볼 수 없어요.\n맨 위로 되돌리는 중…", 0xFA, 0))
                     // 홈 탭을 계속 눌러 대지 않게: 2.5초에 한 번, 10초에 세 번까지만
-                    homeJumps.removeAll { now - it > 10_000 }
-                    if (now - lastHomeJump > 2500 && homeJumps.size < 3) { lastHomeJump = now; homeJumps.add(now); igGoHome() }
+                    if (IgRules.canJump(now, lastHomeJump, homeJumps)) { lastHomeJump = now; homeJumps.add(now); igGoHome() }
                     applyRegions(regions)
                     return
                 }
