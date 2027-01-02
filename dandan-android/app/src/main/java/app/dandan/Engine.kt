@@ -299,13 +299,13 @@ object Engine {
 }
 
 object Promises {
-    fun applies(p: Promise): Boolean {
-        val dow = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
-        return when (p.freq) {
-            "weekday" -> dow in 2..6
-            "weekend" -> dow == 1 || dow == 7
-            else -> true
-        }
+    fun applies(p: Promise): Boolean = appliesOn(p.freq, Calendar.getInstance().get(Calendar.DAY_OF_WEEK))
+
+    /** dow는 Calendar.DAY_OF_WEEK(일=1 ... 토=7). */
+    fun appliesOn(freq: String, dow: Int): Boolean = when (freq) {
+        "weekday" -> dow in 2..6
+        "weekend" -> dow == 1 || dow == 7
+        else -> true
     }
 
     /** 친구가 늘려 준 오늘의 추가 한도(시간이면 분, 횟수면 번). */
@@ -320,10 +320,15 @@ object Promises {
     fun rollover() {
         val today = Store.dayKey()
         val y = Store.dayKey(System.currentTimeMillis() - 86_400_000L)
+        val yDow = Calendar.getInstance().apply { timeInMillis = System.currentTimeMillis() - 86_400_000L }.get(Calendar.DAY_OF_WEEK)
         var changed = false
         val out = Store.promises().map { p ->
             if (p.lastEval == today) p
-            else {
+            else if (!appliesOn(p.freq, yDow)) {
+                // 어제가 약속 요일이 아니었으면 연속일은 그대로 두고 날짜만 넘긴다
+                changed = true
+                p.copy(lastEval = today)
+            } else {
                 changed = true
                 val kept = if (p.unit == "time") Store.useSec(y, p.pkg) <= limitOf(p, y) * 60L
                 else Store.opens(y, p.pkg) <= limitOf(p, y)
